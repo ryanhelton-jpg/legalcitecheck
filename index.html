@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LegalCiteCheck — Verify Your Citations Before You File</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .citation-found { background-color: #dcfce7; }
+        .citation-warning { background-color: #fef3c7; }
+        .citation-error { background-color: #fee2e2; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">⚖️ LegalCiteCheck</h1>
+            <p class="text-xl text-gray-600">Verify your case citations before filing. Avoid AI hallucinations.</p>
+            <p class="text-sm text-red-600 mt-2 font-medium">
+                Lawyers have been fined $10,000+ for citing fake AI-generated cases. Don't be next.
+            </p>
+        </div>
+
+        <!-- How it works -->
+        <div class="bg-white rounded-lg shadow p-6 mb-8">
+            <h2 class="text-lg font-semibold mb-4">How It Works</h2>
+            <div class="grid md:grid-cols-3 gap-4 text-center">
+                <div class="p-4">
+                    <div class="text-3xl mb-2">📋</div>
+                    <div class="font-medium">1. Paste Your Brief</div>
+                    <div class="text-sm text-gray-500">Or just the citations</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-3xl mb-2">🔍</div>
+                    <div class="font-medium">2. Extract Citations</div>
+                    <div class="text-sm text-gray-500">We find all case references</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-3xl mb-2">✅</div>
+                    <div class="font-medium">3. One-Click Verify</div>
+                    <div class="text-sm text-gray-500">Direct links to free legal databases</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="bg-white rounded-lg shadow p-6 mb-8">
+            <label for="briefText" class="block text-lg font-semibold mb-2">
+                Paste your legal brief or citations:
+            </label>
+            <textarea 
+                id="briefText" 
+                rows="10" 
+                class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
+                placeholder="Paste your legal brief here... 
+
+Example: The court in Smith v. Jones, 123 F.3d 456 (9th Cir. 2020) held that...
+
+We will extract all case citations and provide verification links."
+            ></textarea>
+            <button 
+                onclick="extractCitations()" 
+                class="mt-4 w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-700 transition"
+            >
+                🔍 Extract & Verify Citations
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="hidden">
+            <div class="bg-white rounded-lg shadow p-6 mb-8">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">Citations Found</h2>
+                    <span id="citationCount" class="text-sm text-gray-500"></span>
+                </div>
+                
+                <div class="mb-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                    <p class="text-sm text-yellow-800">
+                        <strong>⚠️ Important:</strong> Click each verification link to confirm the case exists. 
+                        AI-generated citations often look real but don't exist.
+                    </p>
+                </div>
+
+                <div id="citationList" class="space-y-4">
+                    <!-- Citations will be inserted here -->
+                </div>
+            </div>
+
+            <!-- Checklist -->
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-lg font-semibold mb-4">✅ Verification Checklist</h2>
+                <div id="checklist" class="space-y-2">
+                    <!-- Checklist items will be inserted here -->
+                </div>
+                <div class="mt-6 p-4 bg-green-50 rounded-lg border border-green-200">
+                    <p class="text-sm text-green-800">
+                        <strong>Pro tip:</strong> Verify every citation before filing. It takes 2 minutes now vs. $10,000 in sanctions later.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-12 text-gray-500 text-sm">
+            <p>Built to help lawyers avoid AI hallucination sanctions.</p>
+            <p class="mt-1">Free forever. No signup required.</p>
+            <p class="mt-4">
+                Verification sources: 
+                <a href="https://www.courtlistener.com" target="_blank" class="text-blue-600 hover:underline">CourtListener</a> · 
+                <a href="https://scholar.google.com" target="_blank" class="text-blue-600 hover:underline">Google Scholar</a> ·
+                <a href="https://case.law" target="_blank" class="text-blue-600 hover:underline">Caselaw Access Project</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Citation regex patterns for common formats
+        const citationPatterns = [
+            // Federal Reporter: Smith v. Jones, 123 F.3d 456 (9th Cir. 2020)
+            /([A-Z][a-zA-Z'\-\.]+(?:\s+(?:v\.|vs\.?)\s+[A-Z][a-zA-Z'\-\.]+(?:\s+[A-Z][a-zA-Z'\-\.]+)*)?),?\s*(\d+)\s+(F\.\s*(?:Supp\.?\s*)?(?:2d|3d|4th)?|F\.?\s*\d+[a-z]*|U\.S\.|S\.?\s*Ct\.?|L\.?\s*Ed\.?\s*(?:2d)?)\s*(\d+)(?:\s*\(([^)]+)\))?/gi,
+            
+            // Supreme Court: 123 U.S. 456 (1900)
+            /(\d+)\s+(U\.S\.)\s+(\d+)(?:\s*\((\d{4})\))?/gi,
+            
+            // State reporters: 123 Cal.App.4th 456
+            /(\d+)\s+((?:Cal\.|N\.Y\.|Tex\.|Fla\.|Ill\.|Pa\.|Ohio|Mich\.|N\.J\.)(?:\s*(?:App|Rptr|S\.Ct))?\.?\s*(?:\d+[a-z]*)?)\s+(\d+)/gi,
+            
+            // Westlaw/Lexis format: 2020 WL 123456
+            /(\d{4})\s+(WL|LEXIS)\s+(\d+)/gi,
+
+            // Simple v. format catch-all: Something v. Something, <numbers>
+            /([A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+)*)\s+v\.\s+([A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+)*),?\s+(\d+)\s+([A-Z][a-zA-Z\.\s]+\d*)\s+(\d+)/gi
+        ];
+
+        function extractCitations() {
+            const text = document.getElementById('briefText').value;
+            const resultsDiv = document.getElementById('results');
+            const citationList = document.getElementById('citationList');
+            const checklist = document.getElementById('checklist');
+            const countSpan = document.getElementById('citationCount');
+            
+            // Find all citations
+            let citations = new Set();
+            let matches = [];
+            
+            // Try each pattern
+            for (const pattern of citationPatterns) {
+                let match;
+                const regex = new RegExp(pattern.source, pattern.flags);
+                while ((match = regex.exec(text)) !== null) {
+                    const fullMatch = match[0].trim();
+                    if (fullMatch.length > 10 && !citations.has(fullMatch)) {
+                        citations.add(fullMatch);
+                        matches.push({
+                            full: fullMatch,
+                            raw: match
+                        });
+                    }
+                }
+            }
+
+            // Also do a simple extraction for "v." cases we might have missed
+            const vPattern = /[A-Z][a-zA-Z'\-\.]+(?:\s+[A-Z][a-zA-Z'\-\.]+)*\s+v\.\s+[A-Z][a-zA-Z'\-\.]+(?:\s+[A-Z][a-zA-Z'\-\.]+)*,?\s+\d+[^,\n]{5,50}/gi;
+            let vMatch;
+            while ((vMatch = vPattern.exec(text)) !== null) {
+                const fullMatch = vMatch[0].trim();
+                if (!citations.has(fullMatch) && fullMatch.length > 15) {
+                    citations.add(fullMatch);
+                    matches.push({
+                        full: fullMatch,
+                        raw: vMatch
+                    });
+                }
+            }
+
+            if (matches.length === 0) {
+                citationList.innerHTML = `
+                    <div class="p-4 bg-gray-100 rounded-lg text-center text-gray-600">
+                        No citations detected. Try pasting text with case citations like "Smith v. Jones, 123 F.3d 456 (9th Cir. 2020)"
+                    </div>
+                `;
+                checklist.innerHTML = '';
+                countSpan.textContent = '0 citations found';
+                resultsDiv.classList.remove('hidden');
+                return;
+            }
+
+            countSpan.textContent = `${matches.length} citation${matches.length > 1 ? 's' : ''} found`;
+
+            // Build citation cards
+            citationList.innerHTML = matches.map((m, i) => {
+                const citation = m.full;
+                const searchQuery = encodeURIComponent(citation.replace(/[,()]/g, ''));
+                const caseName = citation.split(',')[0].trim();
+                const caseNameEncoded = encodeURIComponent(caseName);
+                
+                return `
+                    <div class="border rounded-lg p-4 hover:shadow-md transition" id="citation-${i}">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="font-mono text-sm bg-gray-100 p-2 rounded mb-3">${escapeHtml(citation)}</div>
+                                <div class="flex flex-wrap gap-2">
+                                    <a href="https://www.courtlistener.com/?q=${searchQuery}&type=o" 
+                                       target="_blank"
+                                       onclick="markChecked(${i}, 'courtlistener')"
+                                       class="inline-flex items-center px-3 py-1.5 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-sm font-medium">
+                                        🔍 CourtListener
+                                    </a>
+                                    <a href="https://scholar.google.com/scholar?q=${searchQuery}" 
+                                       target="_blank"
+                                       onclick="markChecked(${i}, 'scholar')"
+                                       class="inline-flex items-center px-3 py-1.5 bg-green-100 text-green-700 rounded hover:bg-green-200 text-sm font-medium">
+                                        📚 Google Scholar
+                                    </a>
+                                    <a href="https://case.law/search/#/cases?search=${caseNameEncoded}" 
+                                       target="_blank"
+                                       onclick="markChecked(${i}, 'caselaw')"
+                                       class="inline-flex items-center px-3 py-1.5 bg-purple-100 text-purple-700 rounded hover:bg-purple-200 text-sm font-medium">
+                                        📖 Caselaw Access
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="ml-4 flex flex-col gap-2">
+                                <button onclick="markVerified(${i}, true)" 
+                                        class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                    ✓ Verified
+                                </button>
+                                <button onclick="markVerified(${i}, false)" 
+                                        class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                    ✗ Not Found
+                                </button>
+                            </div>
+                        </div>
+                        <div id="status-${i}" class="mt-2 text-sm hidden"></div>
+                    </div>
+                `;
+            }).join('');
+
+            // Build checklist
+            checklist.innerHTML = matches.map((m, i) => {
+                const shortName = m.full.split(',')[0].trim().substring(0, 40) + (m.full.split(',')[0].length > 40 ? '...' : '');
+                return `
+                    <label class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                        <input type="checkbox" id="check-${i}" class="w-4 h-4 text-blue-600 rounded">
+                        <span class="text-sm">${escapeHtml(shortName)}</span>
+                        <span id="badge-${i}" class="ml-auto text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-600">Unchecked</span>
+                    </label>
+                `;
+            }).join('');
+
+            resultsDiv.classList.remove('hidden');
+            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function markChecked(index, source) {
+            document.getElementById(`check-${index}`).checked = true;
+            const badge = document.getElementById(`badge-${index}`);
+            badge.textContent = 'Checking...';
+            badge.className = 'ml-auto text-xs px-2 py-0.5 rounded bg-yellow-200 text-yellow-800';
+        }
+
+        function markVerified(index, isVerified) {
+            const card = document.getElementById(`citation-${index}`);
+            const badge = document.getElementById(`badge-${index}`);
+            const status = document.getElementById(`status-${index}`);
+            const checkbox = document.getElementById(`check-${index}`);
+            
+            checkbox.checked = true;
+            
+            if (isVerified) {
+                card.className = 'border rounded-lg p-4 hover:shadow-md transition citation-found border-green-300';
+                badge.textContent = '✓ Verified';
+                badge.className = 'ml-auto text-xs px-2 py-0.5 rounded bg-green-200 text-green-800';
+                status.textContent = '✓ This citation has been verified as real.';
+                status.className = 'mt-2 text-sm text-green-600';
+            } else {
+                card.className = 'border rounded-lg p-4 hover:shadow-md transition citation-error border-red-300';
+                badge.textContent = '✗ Not Found';
+                badge.className = 'ml-auto text-xs px-2 py-0.5 rounded bg-red-200 text-red-800';
+                status.textContent = '⚠️ WARNING: This citation could not be verified. It may be AI-generated. Remove it from your brief!';
+                status.className = 'mt-2 text-sm text-red-600 font-medium';
+            }
+            status.classList.remove('hidden');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

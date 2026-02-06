@@ -1,0 +1,9 @@
+{
+  "name": "legalcitecheck",
+  "version": "1.0.0",
+  "description": "Verify legal case citations before filing. Avoid AI hallucination sanctions.",
+  "private": true,
+  "scripts": {
+    "start": "npx serve ."
+  }
+}
